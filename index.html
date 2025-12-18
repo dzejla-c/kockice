@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8">
+  <title>Bacanje dvije kockice – simulacija</title>
+  <!-- Chart.js biblioteka za grafikone -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* Osnovni stil stranice */
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #eef2f3, #d9e2ec);
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #2c3e50;
+    }
+
+    /* Glavni kontejner */
+    .container {
+      max-width: 1100px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    /* Prikaz kockica */
+    .dice-container {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .dice {
+      width: 80px;
+      height: 80px;
+      line-height: 80px;
+      font-size: 40px;
+      display: inline-block;
+      margin: 10px;
+      border: 3px solid #333;
+      border-radius: 10px;
+      background: #fafafa;
+      box-shadow: inset 0 0 5px rgba(0,0,0,0.2);
+      transition: transform 0.2s;
+    }
+
+    /* Dugmad */
+    .buttons {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    button {
+      padding: 10px 18px;
+      font-size: 15px;
+      margin: 5px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #3498db;
+      color: white;
+    }
+
+    button:hover {
+      background: #2980b9;
+    }
+
+    /* Tabela */
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 6px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    th {
+      background: #ecf0f1;
+    }
+
+    /* Statistika */
+    #stats {
+      margin-top: 20px;
+      background: #f7f9fb;
+      padding: 15px;
+      border-radius: 8px;
+    }
+
+    /* Grafikoni */
+    canvas {
+      margin-top: 30px;
+      max-width: 600px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Eksperiment: Bacanje dvije kockice</h1>
+
+  <!-- Prikaz kockica -->
+  <div class="dice-container">
+    <div id="dice1" class="dice">⚀</div>
+    <div id="dice2" class="dice">⚀</div>
+  </div>
+
+  <!-- Dugmad za kontrolu -->
+  <div class="buttons">
+    <button onclick="rollDice()">Baci kockice</button>
+    <button onclick="autoRoll(100)">Automatski 100 bacanja</button>
+    <button onclick="autoRoll(1000)">Automatski 1000 bacanja</button>
+    <button onclick="resetExperiment()">Resetuj</button>
+  </div>
+
+  <!-- Tabela rezultata -->
+  <table id="resultsTable">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Kockica 1</th>
+        <th>Kockica 2</th>
+        <th>Zbir</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <!-- Statistički podaci -->
+  <div id="stats"></div>
+
+  <!-- Grafikoni -->
+  <canvas id="histogram"></canvas>
+  <canvas id="probChart"></canvas>
+</div>
+
+<script>
+// Niz u koji se čuvaju svi dobijeni zbirovi
+let rolls = [];
+
+// Varijable za grafikone (da bismo ih mogli resetovati)
+let chart1, chart2;
+
+// Unicode simboli za kockice (⚀ – ⚅)
+const diceSymbols = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+
+// Funkcija za jedno bacanje kockica
+function rollDice() {
+  // Generisanje slučajnih brojeva od 1 do 6
+  let d1 = Math.floor(Math.random() * 6) + 1;
+  let d2 = Math.floor(Math.random() * 6) + 1;
+
+  // Mala animacija (rotacija kocke)
+  let dice1El = document.getElementById('dice1');
+  let dice2El = document.getElementById('dice2');
+  dice1El.style.transform = 'rotate(360deg)';
+  dice2El.style.transform = 'rotate(360deg)';
+
+  // Nakon kratkog vremena prikaži rezultat
+  setTimeout(() => {
+    dice1El.textContent = diceSymbols[d1 - 1];
+    dice2El.textContent = diceSymbols[d2 - 1];
+    dice1El.style.transform = 'rotate(0deg)';
+    dice2El.style.transform = 'rotate(0deg)';
+  }, 150);
+
+  // Računanje zbira
+  let sum = d1 + d2;
+
+  // Čuvanje zbira u niz
+  rolls.push(sum);
+
+  // Dodavanje reda u tabelu
+  addRow(d1, d2, sum);
+
+  // Proračun statistike i crtanje grafika
+  calculateStats();
+  drawCharts();
+}
+
+// Automatsko bacanje n puta
+// Automatsko bacanje n puta (bez animacije – stabilno za 1000+ bacanja)
+function autoRoll(n) {
+  for (let i = 0; i < n; i++) {
+    // Generisanje brojeva bez animacije
+    let d1 = Math.floor(Math.random() * 6) + 1;
+    let d2 = Math.floor(Math.random() * 6) + 1;
+    let sum = d1 + d2;
+    rolls.push(sum);
+    addRow(d1, d2, sum);
+  }
+  calculateStats();
+  drawCharts();
+}
+
+// Resetovanje eksperimenta
+function resetExperiment() {
+  rolls = [];
+  document.querySelector('#resultsTable tbody').innerHTML = '';
+  document.getElementById('stats').innerHTML = '';
+  if (chart1) chart1.destroy();
+  if (chart2) chart2.destroy();
+}
+
+// Dodavanje jednog reda u tabelu
+function addRow(d1, d2, sum) {
+  let tbody = document.querySelector('#resultsTable tbody');
+  let row = tbody.insertRow();
+  row.insertCell(0).textContent = rolls.length;
+  row.insertCell(1).textContent = d1;
+  row.insertCell(2).textContent = d2;
+  row.insertCell(3).textContent = sum;
+}
+
+// Izračun statističkih mjera
+function calculateStats() {
+  let n = rolls.length;
+  if (n === 0) return;
+
+  // Aritmetička sredina
+  let mean = rolls.reduce((a,b)=>a+b,0) / n;
+
+  // Medijana
+  let sorted = [...rolls].sort((a,b)=>a-b);
+  let median = n % 2 === 0 ? (sorted[n/2-1]+sorted[n/2])/2 : sorted[Math.floor(n/2)];
+
+  // Moda
+  let freq = {};
+  rolls.forEach(x => freq[x] = (freq[x]||0)+1);
+  let mode = Object.keys(freq).reduce((a,b)=>freq[a]>freq[b]?a:b);
+
+  // Varijansa i standardna devijacija
+  let variance = rolls.reduce((a,b)=>a+Math.pow(b-mean,2),0)/n;
+  let std = Math.sqrt(variance);
+
+  // Eksperimentalna vjerovatnoća da je zbir > 8
+  let gt8 = rolls.filter(x => x > 8).length;
+  let prob = gt8 / n;
+
+  // Prikaz rezultata
+  document.getElementById('stats').innerHTML = `
+    <h3>Statistička obrada</h3>
+    <p>Broj bacanja: ${n}</p>
+    <p>Aritmetička sredina: ${mean.toFixed(2)}</p>
+    <p>Medijana: ${median}</p>
+    <p>Moda: ${mode}</p>
+    <p>Varijansa: ${variance.toFixed(2)}</p>
+    <p>Standardna devijacija: ${std.toFixed(2)}</p>
+    <p>Eksperimentalna vjerovatnoća (zbir > 8): ${(prob*100).toFixed(2)}%</p>
+  `;
+}
+
+// Crtanje grafičkih prikaza
+function drawCharts() {
+  // Histogram zbirova (ispravno označene ose i legenda)
+  let counts = Array(13).fill(0);
+  rolls.forEach(x => counts[x]++);
+
+  if (chart1) chart1.destroy();
+  chart1 = new Chart(document.getElementById('histogram'), {
+    type: 'bar',
+    data: {
+      labels: [2,3,4,5,6,7,8,9,10,11,12],
+      datasets: [{
+        label: 'Frekvencija zbirova',
+        data: counts.slice(2)
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, position: 'top' },
+        title: {
+          display: true,
+          text: 'Histogram zbirova (bacanje dvije kockice)'
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Zbir brojeva na kockicama' }
+        },
+        y: {
+          title: { display: true, text: 'Frekvencija' },
+          beginAtZero: true
+        }
+      }
+    }
+  });
+
+  // Pie chart – relativni odnos zbira > 8 i ≤ 8
+  let gt8 = rolls.filter(x => x > 8).length;
+  let le8 = rolls.length - gt8;
+
+  if (chart2) chart2.destroy();
+  chart2 = new Chart(document.getElementById('probChart'), {
+    type: 'pie',
+    data: {
+      labels: ['Zbir > 8', 'Zbir ≤ 8'],
+      datasets: [{
+        label: 'Raspodjela ishoda',
+        data: [gt8, le8]
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, position: 'bottom' },
+        title: {
+          display: true,
+          text: 'Raspodjela ishoda (zbir > 8 i zbir ≤ 8)'
+        }
+      }
+    }
+  });
+}
+  });
+
+  // Pie chart za zbir > 8 i ≤ 8
+  let gt8 = rolls.filter(x => x > 8).length;
+  let le8 = rolls.length - gt8;
+
+  if (chart2) chart2.destroy();
+  chart2 = new Chart(document.getElementById('probChart'), {
+    type: 'pie',
+    data: {
+      labels: ['Zbir > 8', 'Zbir ≤ 8'],
+      datasets: [{ data: [gt8, le8] }]
+    }
+  });
+}
+</script>
+
+</body>
+</html>
